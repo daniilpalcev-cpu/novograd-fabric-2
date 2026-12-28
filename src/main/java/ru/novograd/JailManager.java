@@ -1,6 +1,7 @@
 package ru.novograd;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -26,11 +27,19 @@ public class JailManager {
     private static final Map<UUID, Long> PRISONERS =
             new HashMap<>();
 
+    private static boolean tickRegistered = false;
+
     private static long lastCheck = 0;
 
     public static void initialize(MinecraftServer server) {
 
         load(server);
+
+        if (tickRegistered) {
+            return;
+        }
+
+        tickRegistered = true;
 
         ServerTickEvents.END_SERVER_TICK.register(currentServer -> {
 
@@ -42,16 +51,20 @@ public class JailManager {
 
             lastCheck = now;
 
+            boolean changed = false;
+
             for (ServerPlayerEntity player :
                     currentServer.getPlayerManager().getPlayerList()) {
 
                 UUID id = player.getUuid();
 
-                if (!PRISONERS.containsKey(id)) {
+                Long releaseTime = PRISONERS.get(id);
+
+                if (releaseTime == null) {
                     continue;
                 }
 
-                long remaining = PRISONERS.get(id) - now;
+                long remaining = releaseTime - now;
 
                 if (remaining <= 0) {
 
@@ -62,7 +75,8 @@ public class JailManager {
                             false
                     );
 
-                    save(currentServer);
+                    changed = true;
+
                     continue;
                 }
 
@@ -75,7 +89,9 @@ public class JailManager {
 
                 if (player.getServerWorld() != world ||
                         player.squaredDistanceTo(
-                                JAIL_X, JAIL_Y, JAIL_Z
+                                JAIL_X,
+                                JAIL_Y,
+                                JAIL_Z
                         ) > 16) {
 
                     player.teleport(
@@ -98,6 +114,10 @@ public class JailManager {
                         true
                 );
             }
+
+            if (changed) {
+                save(currentServer);
+            }
         });
     }
 
@@ -109,7 +129,8 @@ public class JailManager {
         PRISONERS.put(player.getUuid(), releaseTime);
 
         ServerWorld world =
-                player.getServerWorld().getServer()
+                player.getServerWorld()
+                        .getServer()
                         .getWorld(World.OVERWORLD);
 
         if (world != null) {
@@ -148,15 +169,21 @@ public class JailManager {
         );
 
         try {
+
             Files.writeString(file, data.toString());
+
         } catch (IOException e) {
+
             NovogradMod.LOGGER.error(
-                    "Не удалось сохранить заключённых.", e
+                    "Не удалось сохранить заключённых.",
+                    e
             );
         }
     }
 
     private static void load(MinecraftServer server) {
+
+        PRISONERS.clear();
 
         Path file = server.getSavePath(WorldSavePath.ROOT)
                 .resolve("novograd-prison.txt");
@@ -165,27 +192,43 @@ public class JailManager {
             return;
         }
 
+        long now = System.currentTimeMillis();
+
         try {
 
             for (String line : Files.readAllLines(file)) {
 
-                String[] parts = line.split("=");
+                try {
 
-                if (parts.length != 2) {
-                    continue;
-                }
+                    String[] parts = line.trim().split("=", 2);
 
-                UUID uuid = UUID.fromString(parts[0]);
-                long time = Long.parseLong(parts[1]);
+                    if (parts.length != 2) {
+                        continue;
+                    }
 
-                if (time > System.currentTimeMillis()) {
-                    PRISONERS.put(uuid, time);
+                    UUID uuid = UUID.fromString(parts[0].trim());
+
+                    long time = Long.parseLong(parts[1].trim());
+
+                    if (time > now) {
+
+                        PRISONERS.put(uuid, time);
+                    }
+
+                } catch (IllegalArgumentException e) {
+
+                    NovogradMod.LOGGER.warn(
+                            "Пропущена повреждённая запись тюрьмы: {}",
+                            line
+                    );
                 }
             }
 
-        } catch (Exception e) {
+        } catch (IOException e) {
+
             NovogradMod.LOGGER.error(
-                    "Не удалось загрузить данные тюрьмы.", e
+                    "Не удалось загрузить данные тюрьмы.",
+                    e
             );
         }
     }
