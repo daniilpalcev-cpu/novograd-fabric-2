@@ -36,25 +36,51 @@ public class CityGenerator {
     }
 
     // ОСНОВА ГОРОДА
-
     private static void buildTerrain(ServerWorld world) {
+
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+
+        int bottomY = world.getBottomY();
+        int topY = world.getTopY();
 
         for (int x = -HALF; x <= HALF; x++) {
             for (int z = -HALF; z <= HALF; z++) {
 
-                fill(world, x, BASE_Y - 3, z,
-                        x, BASE_Y - 1, z, Blocks.STONE);
+                // Очищаем пространство над площадкой.
+                for (int y = BASE_Y + 1; y < topY; y++) {
 
-                set(world, x, BASE_Y, z, Blocks.GRASS_BLOCK);
+                    pos.set(x, y, z);
 
-                fill(world, x, BASE_Y + 1, z,
-                        x, BASE_Y + 30, z, Blocks.AIR);
+                    if (!world.getBlockState(pos).isAir()) {
+                        world.setBlockState(pos, Blocks.AIR.getDefaultState());
+                    }
+                }
+
+                // Создаём каменное основание.
+                for (int y = Math.max(bottomY, BASE_Y - 3);
+                     y < BASE_Y;
+                     y++) {
+
+                    pos.set(x, y, z);
+
+                    world.setBlockState(
+                            pos,
+                            Blocks.STONE.getDefaultState()
+                    );
+                }
+
+                // Поверхность города.
+                pos.set(x, BASE_Y, z);
+
+                world.setBlockState(
+                        pos,
+                        Blocks.GRASS_BLOCK.getDefaultState()
+                );
             }
         }
     }
 
     // ДОРОГИ
-
     private static void buildRoads(ServerWorld world) {
 
         for (int z = -HALF; z <= HALF; z++) {
@@ -89,7 +115,6 @@ public class CityGenerator {
     }
 
     // ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ
-
     private static void buildSquare(ServerWorld world) {
 
         fill(world, -18, BASE_Y, -18,
@@ -118,12 +143,10 @@ public class CityGenerator {
                 2, BASE_Y + 5, 2, Blocks.POLISHED_ANDESITE);
 
         set(world, 0, BASE_Y + 6, 0, Blocks.GOLD_BLOCK);
-
         set(world, 0, BASE_Y + 7, 0, Blocks.GOLD_BLOCK);
     }
 
     // ЖИЛЫЕ ДОМА
-
     private static void buildResidentialDistrict(ServerWorld world) {
 
         int[][] positions = {
@@ -174,7 +197,6 @@ public class CityGenerator {
                     Blocks.SPRUCE_PLANKS);
 
             for (int wx = x + 2; wx <= x + 14; wx += 3) {
-
                 set(world, wx, y + 2, z, Blocks.GLASS);
                 set(world, wx, y + 2, z + 12, Blocks.GLASS);
             }
@@ -185,17 +207,11 @@ public class CityGenerator {
                 set(world, x + 16, y + 2, wz, Blocks.GLASS);
             }
 
-            // Внутренние перегородки квартир
-
             fill(world, x + 7, y + 1, z + 1,
-                    x + 7, y + 3, z + 11,
-                    wall);
+                    x + 7, y + 3, z + 11, wall);
 
             fill(world, x + 8, y + 1, z + 6,
-                    x + 15, y + 3, z + 6,
-                    wall);
-
-            // Мебель
+                    x + 15, y + 3, z + 6, wall);
 
             buildApartmentFurniture(world, x, y, z);
         }
@@ -203,8 +219,6 @@ public class CityGenerator {
         fill(world, x, BASE_Y + height + 1, z,
                 x + 16, BASE_Y + height + 1, z + 12,
                 Blocks.GRAY_CONCRETE);
-
-        // Подъезд
 
         fill(world, x + 6, BASE_Y + 1, z - 1,
                 x + 10, BASE_Y + 3, z - 1,
@@ -215,7 +229,6 @@ public class CityGenerator {
     }
 
     // МЕБЕЛЬ
-
     private static void buildApartmentFurniture(
             ServerWorld world,
             int x,
@@ -223,37 +236,25 @@ public class CityGenerator {
             int z
     ) {
 
-        // Гостиная: диван
-
         set(world, x + 2, y + 1, z + 2, Blocks.SPRUCE_STAIRS);
         set(world, x + 3, y + 1, z + 2, Blocks.SPRUCE_STAIRS);
 
         set(world, x + 2, y + 2, z + 2, Blocks.WHITE_CARPET);
         set(world, x + 3, y + 2, z + 2, Blocks.WHITE_CARPET);
 
-        // Телевизор
-
         fill(world, x + 4, y + 1, z + 1,
                 x + 5, y + 3, z + 1,
                 Blocks.BLACK_CONCRETE);
-
-        // Шкаф
 
         fill(world, x + 2, y + 1, z + 4,
                 x + 3, y + 3, z + 4,
                 Blocks.BARREL);
 
-        // Кухня
-
         set(world, x + 9, y + 1, z + 2, Blocks.FURNACE);
         set(world, x + 10, y + 1, z + 2, Blocks.CRAFTING_TABLE);
         set(world, x + 11, y + 1, z + 2, Blocks.BARREL);
 
-        // Раковина
-
         set(world, x + 10, y + 1, z + 9, Blocks.CAULDRON);
-
-        // Душевая
 
         fill(world, x + 12, y + 1, z + 8,
                 x + 14, y + 3, z + 8,
@@ -261,13 +262,10 @@ public class CityGenerator {
 
         set(world, x + 13, y + 1, z + 9, Blocks.LIGHT_BLUE_CARPET);
 
-        // Освещение
-
         set(world, x + 8, y + 3, z + 5, Blocks.LANTERN);
     }
 
     // ЧАСТНЫЙ СЕКТОР
-
     private static void buildPrivateSector(ServerWorld world) {
 
         int[][] houses = {
@@ -299,17 +297,10 @@ public class CityGenerator {
         set(world, x + 2, BASE_Y + 3, z, Blocks.GLASS);
         set(world, x + 8, BASE_Y + 3, z, Blocks.GLASS);
 
-        set(world, x + 2, BASE_Y + 2, z + 3,
-                Blocks.SPRUCE_STAIRS);
-
-        set(world, x + 5, BASE_Y + 2, z + 2,
-                Blocks.WHITE_CARPET);
-
-        set(world, x + 7, BASE_Y + 2, z + 5,
-                Blocks.BARREL);
-
-        set(world, x + 5, BASE_Y + 2, z + 6,
-                Blocks.CRAFTING_TABLE);
+        set(world, x + 2, BASE_Y + 2, z + 3, Blocks.SPRUCE_STAIRS);
+        set(world, x + 5, BASE_Y + 2, z + 2, Blocks.WHITE_CARPET);
+        set(world, x + 7, BASE_Y + 2, z + 5, Blocks.BARREL);
+        set(world, x + 5, BASE_Y + 2, z + 6, Blocks.CRAFTING_TABLE);
 
         buildFence(world, x - 1, z - 1, 12, 10);
     }
@@ -323,24 +314,17 @@ public class CityGenerator {
     ) {
 
         for (int i = 0; i < width; i++) {
-            set(world, x + i, BASE_Y + 1, z,
-                    Blocks.OAK_FENCE);
-
-            set(world, x + i, BASE_Y + 1, z + depth,
-                    Blocks.OAK_FENCE);
+            set(world, x + i, BASE_Y + 1, z, Blocks.OAK_FENCE);
+            set(world, x + i, BASE_Y + 1, z + depth, Blocks.OAK_FENCE);
         }
 
         for (int i = 0; i <= depth; i++) {
-            set(world, x, BASE_Y + 1, z + i,
-                    Blocks.OAK_FENCE);
-
-            set(world, x + width, BASE_Y + 1, z + i,
-                    Blocks.OAK_FENCE);
+            set(world, x, BASE_Y + 1, z + i, Blocks.OAK_FENCE);
+            set(world, x + width, BASE_Y + 1, z + i, Blocks.OAK_FENCE);
         }
     }
 
     // КАЗИНО
-
     private static void buildCasino(ServerWorld world) {
 
         buildLargeBuilding(
@@ -354,37 +338,27 @@ public class CityGenerator {
 
         set(world, 0, BASE_Y + 3, -85, Blocks.GOLD_BLOCK);
 
-        // Стойка кассира
-
         fill(world, -8, BASE_Y + 2, -78,
                 8, BASE_Y + 2, -78,
                 Blocks.SPRUCE_PLANKS);
 
-        // Игровые столы
-
         for (int x = -12; x <= 12; x += 8) {
-
             fill(world, x, BASE_Y + 2, -72,
                     x + 3, BASE_Y + 2, -69,
                     Blocks.GREEN_WOOL);
         }
-
-        // Освещение
 
         set(world, -10, BASE_Y + 5, -73, Blocks.LANTERN);
         set(world, 10, BASE_Y + 5, -73, Blocks.LANTERN);
     }
 
     // ЗАВОД
-
     private static void buildFactory(ServerWorld world) {
 
         buildLargeBuilding(
                 world, -95, 55, 35, 25,
                 Blocks.GRAY_CONCRETE
         );
-
-        // Производственные станки
 
         for (int x = -85; x <= -65; x += 7) {
 
@@ -396,15 +370,12 @@ public class CityGenerator {
                     Blocks.REDSTONE_LAMP);
         }
 
-        // Трубы
-
         fill(world, -90, BASE_Y + 26, 65,
                 -87, BASE_Y + 30, 68,
                 Blocks.IRON_BLOCK);
     }
 
     // МАГАЗИНЫ
-
     private static void buildShops(ServerWorld world) {
 
         for (int i = 0; i < 4; i++) {
@@ -416,28 +387,20 @@ public class CityGenerator {
                     Blocks.BRICKS
             );
 
-            // Витрины
-
             fill(world, x + 2, BASE_Y + 3, 55,
                     x + 9, BASE_Y + 3, 55,
                     Blocks.GLASS);
-
-            // Прилавок
 
             fill(world, x + 3, BASE_Y + 2, 61,
                     x + 8, BASE_Y + 2, 61,
                     Blocks.SPRUCE_PLANKS);
 
-            set(world, x + 4, BASE_Y + 2, 63,
-                    Blocks.BARREL);
-
-            set(world, x + 7, BASE_Y + 2, 63,
-                    Blocks.CHEST);
+            set(world, x + 4, BASE_Y + 2, 63, Blocks.BARREL);
+            set(world, x + 7, BASE_Y + 2, 63, Blocks.CHEST);
         }
     }
 
     // СКЛАДЫ
-
     private static void buildWarehouses(ServerWorld world) {
 
         buildLargeBuilding(
@@ -452,7 +415,6 @@ public class CityGenerator {
     }
 
     // АДМИНИСТРАЦИЯ
-
     private static void buildAdministration(ServerWorld world) {
 
         buildLargeBuilding(
@@ -468,7 +430,6 @@ public class CityGenerator {
     }
 
     // ОБЩЕЕ ЗДАНИЕ
-
     private static void buildLargeBuilding(
             ServerWorld world,
             int x,
@@ -490,14 +451,10 @@ public class CityGenerator {
                 x + width, BASE_Y + 10, z + depth,
                 Blocks.GRAY_CONCRETE);
 
-        // Окна
-
         for (int wx = x + 2; wx < x + width - 1; wx += 3) {
             set(world, wx, BASE_Y + 4, z, Blocks.GLASS);
             set(world, wx, BASE_Y + 6, z, Blocks.GLASS);
         }
-
-        // Вход
 
         fill(world, x + width / 2 - 1, BASE_Y + 1, z,
                 x + width / 2 + 1, BASE_Y + 3, z,
@@ -505,19 +462,16 @@ public class CityGenerator {
     }
 
     // ПАРКИ
-
     private static void buildParks(ServerWorld world) {
 
         for (int x = -90; x <= -55; x += 7) {
             for (int z = -20; z <= 20; z += 8) {
-
                 buildTree(world, x, z);
             }
         }
 
         for (int x = 55; x <= 90; x += 7) {
             for (int z = -20; z <= 20; z += 8) {
-
                 buildTree(world, x, z);
             }
         }
@@ -534,7 +488,6 @@ public class CityGenerator {
     }
 
     // ФОНАРИ
-
     private static void buildStreetLights(ServerWorld world) {
 
         for (int z = -90; z <= 90; z += 12) {
@@ -561,22 +514,17 @@ public class CityGenerator {
     }
 
     // СКАМЕЙКИ
-
     private static void buildBench(
             ServerWorld world,
             int x,
             int z
     ) {
 
-        set(world, x, BASE_Y + 1, z,
-                Blocks.SPRUCE_STAIRS);
-
-        set(world, x + 1, BASE_Y + 1, z,
-                Blocks.SPRUCE_STAIRS);
+        set(world, x, BASE_Y + 1, z, Blocks.SPRUCE_STAIRS);
+        set(world, x + 1, BASE_Y + 1, z, Blocks.SPRUCE_STAIRS);
     }
 
     // УСТАНОВКА БЛОКОВ
-
     private static void fill(
             ServerWorld world,
             int x1, int y1, int z1,
