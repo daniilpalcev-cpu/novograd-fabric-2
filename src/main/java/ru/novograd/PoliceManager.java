@@ -124,7 +124,15 @@ public class PoliceManager {
         VindicatorEntity police =
                 EntityType.VINDICATOR.create(world);
 
-        if (police == null) return;
+        if (police == null) {
+
+            NovogradMod.LOGGER.error(
+                    "Не удалось создать полицейского для игрока {}",
+                    player.getName().getString()
+            );
+
+            return;
+        }
 
         police.refreshPositionAndAngles(
                 pos,
@@ -141,7 +149,16 @@ public class PoliceManager {
         police.setInvulnerable(true);
         police.setTarget(player);
 
-        world.spawnEntity(police);
+        if (!world.spawnEntity(police)) {
+
+            police.discard();
+
+            NovogradMod.LOGGER.error(
+                    "Не удалось добавить полицейского в мир."
+            );
+
+            return;
+        }
 
         POLICE.put(
                 player.getUuid(),
@@ -157,6 +174,7 @@ public class PoliceManager {
     public static int getWantedLevel(
             ServerPlayerEntity player
     ) {
+
         return WANTED.getOrDefault(
                 player.getUuid(),
                 0
