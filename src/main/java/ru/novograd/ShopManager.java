@@ -13,7 +13,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static net.minecraft.server.command.CommandManager.argument;
@@ -22,7 +22,7 @@ import static net.minecraft.server.command.CommandManager.literal;
 public class ShopManager {
 
     private static final Map<String, Product> PRODUCTS =
-            new HashMap<>();
+            new LinkedHashMap<>();
 
     private static boolean initialized = false;
 
@@ -47,7 +47,7 @@ public class ShopManager {
                 new Product("Говядина", Items.COOKED_BEEF, 120));
 
         PRODUCTS.put("water",
-                new Product("Вода", Items.POTION, 80));
+                new Product("Ведро воды", Items.WATER_BUCKET, 80));
 
         PRODUCTS.put("milk",
                 new Product("Молоко", Items.MILK_BUCKET, 100));
@@ -92,10 +92,8 @@ public class ShopManager {
             dispatcher.register(
                     literal("shop")
                             .executes(context -> {
-
                                 showShop(context.getSource()
                                         .getPlayerOrThrow());
-
                                 return 1;
                             })
             );
@@ -113,12 +111,9 @@ public class ShopManager {
 
                                 String item =
                                         StringArgumentType.getString(
-                                                context,
-                                                "item"
-                                        );
+                                                context, "item");
 
                                 buy(player, item);
-
                                 return 1;
                             }))
             );
@@ -136,21 +131,16 @@ public class ShopManager {
 
                                 String item =
                                         StringArgumentType.getString(
-                                                context,
-                                                "item"
-                                        );
+                                                context, "item");
 
                                 sell(player, item);
-
                                 return 1;
                             }))
             );
         });
     }
 
-    private static void showShop(
-            ServerPlayerEntity player
-    ) {
+    private static void showShop(ServerPlayerEntity player) {
 
         player.sendMessage(
                 Text.literal("§6§lМАГАЗИН НОВОГРАДА"),
@@ -173,7 +163,9 @@ public class ShopManager {
         }
 
         player.sendMessage(
-                Text.literal("§7Продажа: §e/sell название_товара"),
+                Text.literal(
+                        "§7Продажа: §e/sell название_товара"
+                ),
                 false
         );
     }
@@ -205,23 +197,25 @@ public class ShopManager {
 
         ItemStack stack = new ItemStack(product.item());
 
-        if (!player.getInventory().insertStack(stack)) {
-            player.sendMessage(
-                    Text.literal("§cНет места в инвентаре!"),
-                    false
-            );
-            return;
-        }
-
         if (!EconomyManager.removeMoney(
-                player,
-                product.price())) {
+                player, product.price())) {
 
             player.sendMessage(
                     Text.literal("§cНе удалось списать деньги!"),
                     false
             );
+            return;
+        }
 
+        if (!player.getInventory().insertStack(stack)) {
+
+            EconomyManager.addMoney(
+                    player, product.price());
+
+            player.sendMessage(
+                    Text.literal("§cНет места! Деньги возвращены."),
+                    false
+            );
             return;
         }
 
@@ -243,10 +237,48 @@ public class ShopManager {
 
         if (product == null) {
             player.sendMessage(
-                    Text.literal("§cМагазин не принимает этот товар!"),
+                    Text.literal(
+                            "§cМагазин не принимает этот товар!"
+                    ),
                     false
             );
             return;
         }
 
-        int
+        int sellPrice = Math.max(1, product.price() / 2);
+
+        for (int i = 0;
+             i < player.getInventory().size();
+             i++) {
+
+            ItemStack stack =
+                    player.getInventory().getStack(i);
+
+            if (!stack.isEmpty()
+                    && stack.getItem() == product.item()) {
+
+                stack.decrement(1);
+
+                EconomyManager.addMoney(
+                        player, sellPrice);
+
+                player.sendMessage(
+                        Text.literal(
+                                "§aПродано: " + product.name()
+                                        + " за " + sellPrice + " ₽"
+                        ),
+                        false
+                );
+
+                return;
+            }
+        }
+
+        player.sendMessage(
+                Text.literal(
+                        "§cУ тебя нет этого предмета!"
+                ),
+                false
+        );
+    }
+}
