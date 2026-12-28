@@ -4,660 +4,578 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
 
 public class CityGenerator {
 
     private static final int SIZE = 201;
     private static final int HALF = 100;
-
-    private CityGenerator() {
-    }
+    private static final int BASE_Y = 80;
 
     public static void generate(ServerWorld world) {
 
-        BlockPos spawn = world.getSpawnPos();
+        NovogradMod.LOGGER.info("Начинается строительство Новограда!");
 
-        int cx = spawn.getX();
-        int cz = spawn.getZ();
+        buildTerrain(world);
+        buildRoads(world);
+        buildSquare(world);
+        buildMonument(world);
 
-        int y = world.getTopY(
-                Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                cx,
-                cz
-        );
+        buildResidentialDistrict(world);
+        buildPrivateSector(world);
 
-        buildTerrain(world, cx, cz, y);
-        buildRoads(world, cx, cz, y);
-        buildSquare(world, cx, cz, y);
-        buildMonument(world, cx, cz, y);
+        buildCasino(world);
+        buildFactory(world);
+        buildShops(world);
+        buildWarehouses(world);
+        buildAdministration(world);
 
-        buildResidentialDistrict(world, cx, cz, y);
-        buildShops(world, cx, cz, y);
-        buildPrivateSector(world, cx, cz, y);
+        buildParks(world);
+        buildStreetLights(world);
 
-        buildParks(world, cx, cz, y);
-        buildBusStops(world, cx, cz, y);
-
-        world.setSpawnPos(
-                new BlockPos(cx, y + 1, cz),
-                0
-        );
+        NovogradMod.LOGGER.info("Строительство Новограда завершено!");
     }
 
-    // ==========================================
-    // ТЕРРИТОРИЯ
-    // ==========================================
+    // ОСНОВА ГОРОДА
 
-    private static void buildTerrain(
-            ServerWorld world, int cx, int cz, int y
-    ) {
+    private static void buildTerrain(ServerWorld world) {
+
         for (int x = -HALF; x <= HALF; x++) {
             for (int z = -HALF; z <= HALF; z++) {
 
-                for (int h = y - 4; h <= y + 25; h++) {
+                fill(world, x, BASE_Y - 3, z,
+                        x, BASE_Y - 1, z, Blocks.STONE);
 
-                    Block block;
+                set(world, x, BASE_Y, z, Blocks.GRASS_BLOCK);
 
-                    if (h < y - 1) {
-                        block = Blocks.STONE;
-                    } else if (h == y - 1) {
-                        block = Blocks.DIRT;
-                    } else if (h == y) {
-                        block = Blocks.GRASS_BLOCK;
-                    } else {
-                        block = Blocks.AIR;
-                    }
-
-                    set(world, cx + x, h, cz + z, block);
-                }
+                fill(world, x, BASE_Y + 1, z,
+                        x, BASE_Y + 30, z, Blocks.AIR);
             }
         }
     }
 
-    // ==========================================
-    // ДОРОГИ И ТРОТУАРЫ
-    // ==========================================
+    // ДОРОГИ
 
-    private static void buildRoads(
-            ServerWorld world, int cx, int cz, int y
-    ) {
+    private static void buildRoads(ServerWorld world) {
 
-        for (int i = -100; i <= 100; i++) {
-
-            // Главные дороги
-            for (int w = -4; w <= 4; w++) {
-
-                set(world, cx + i, y, cz + w,
-                        Blocks.GRAY_CONCRETE);
-
-                set(world, cx + w, y, cz + i,
-                        Blocks.GRAY_CONCRETE);
-
-                set(world, cx + i, y, cz + 40 + w,
-                        Blocks.GRAY_CONCRETE);
-
-                set(world, cx + i, y, cz - 40 + w,
-                        Blocks.GRAY_CONCRETE);
-
-                set(world, cx + 40 + w, y, cz + i,
-                        Blocks.GRAY_CONCRETE);
-
-                set(world, cx - 40 + w, y, cz + i,
-                        Blocks.GRAY_CONCRETE);
-            }
-
-            // Тротуары
-            for (int w : new int[]{-7, 7}) {
-
-                set(world, cx + i, y, cz + w,
-                        Blocks.STONE_BRICKS);
-
-                set(world, cx + w, y, cz + i,
-                        Blocks.STONE_BRICKS);
-
-                set(world, cx + i, y, cz + 40 + w,
-                        Blocks.STONE_BRICKS);
-
-                set(world, cx + i, y, cz - 40 + w,
-                        Blocks.STONE_BRICKS);
-
-                set(world, cx + 40 + w, y, cz + i,
-                        Blocks.STONE_BRICKS);
-
-                set(world, cx - 40 + w, y, cz + i,
-                        Blocks.STONE_BRICKS);
-            }
-
-            // Фонари
-            if (i % 20 == 0) {
-                buildStreetLight(world, cx + i, y, cz + 10);
-                buildStreetLight(world, cx + i, y, cz - 10);
-                buildStreetLight(world, cx + 10, y, cz + i);
-                buildStreetLight(world, cx - 10, y, cz + i);
-            }
+        for (int z = -HALF; z <= HALF; z++) {
+            road(world, -40, z);
+            road(world, 40, z);
         }
 
-        // Разметка
-        for (int i = -90; i <= 90; i += 12) {
-            set(world, cx + i, y + 1, cz,
-                    Blocks.WHITE_CONCRETE);
+        for (int x = -HALF; x <= HALF; x++) {
+            road(world, x, -40);
+            road(world, x, 40);
+        }
 
-            set(world, cx, y + 1, cz + i,
-                    Blocks.WHITE_CONCRETE);
+        for (int x = -HALF; x <= HALF; x++) {
+            for (int z = -2; z <= 2; z++) {
+                set(world, x, BASE_Y, z, Blocks.GRAY_CONCRETE);
+            }
         }
     }
 
-    private static void buildStreetLight(
-            ServerWorld world, int x, int y, int z
-    ) {
-        fill(world,
-                x, y + 1, z,
-                x, y + 5, z,
-                Blocks.IRON_BLOCK);
+    private static void road(ServerWorld world, int x, int z) {
 
-        set(world, x + 1, y + 5, z,
-                Blocks.IRON_BLOCK);
+        for (int i = -3; i <= 3; i++) {
+            set(world, x + i, BASE_Y, z, Blocks.GRAY_CONCRETE);
+        }
 
-        set(world, x + 1, y + 5, z + 1,
-                Blocks.LANTERN);
+        set(world, x - 4, BASE_Y, z, Blocks.STONE_BRICKS);
+        set(world, x + 4, BASE_Y, z, Blocks.STONE_BRICKS);
+
+        if (z % 8 == 0) {
+            set(world, x, BASE_Y + 1, z, Blocks.WHITE_CONCRETE);
+        }
     }
 
-    // ==========================================
     // ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ
-    // ==========================================
 
-    private static void buildSquare(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-        fill(world,
-                cx - 15, y, cz - 15,
-                cx + 15, y, cz + 15,
-                Blocks.SMOOTH_STONE);
+    private static void buildSquare(ServerWorld world) {
 
-        for (int i = -14; i <= 14; i += 4) {
-            set(world, cx + i, y + 1, cz - 13,
-                    Blocks.LANTERN);
+        fill(world, -18, BASE_Y, -18,
+                18, BASE_Y, 18, Blocks.SMOOTH_STONE);
 
-            set(world, cx + i, y + 1, cz + 13,
-                    Blocks.LANTERN);
+        fill(world, -12, BASE_Y + 1, -12,
+                12, BASE_Y + 1, 12, Blocks.STONE_BRICKS);
+
+        for (int x = -16; x <= 16; x += 8) {
+            buildBench(world, x, -14);
+            buildBench(world, x, 14);
         }
 
-        buildBench(world, cx - 10, y, cz - 10);
-        buildBench(world, cx + 10, y, cz - 10);
-        buildBench(world, cx - 10, y, cz + 10);
-        buildBench(world, cx + 10, y, cz + 10);
+        buildStreetLight(world, -15, -15);
+        buildStreetLight(world, 15, -15);
+        buildStreetLight(world, -15, 15);
+        buildStreetLight(world, 15, 15);
     }
 
-    private static void buildMonument(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-        fill(world,
-                cx - 3, y + 1, cz - 3,
-                cx + 3, y + 3, cz + 3,
-                Blocks.POLISHED_ANDESITE);
+    private static void buildMonument(ServerWorld world) {
 
-        fill(world,
-                cx - 2, y + 4, cz - 2,
-                cx + 2, y + 5, cz + 2,
-                Blocks.BRICKS);
+        fill(world, -3, BASE_Y + 1, -3,
+                3, BASE_Y + 3, 3, Blocks.STONE_BRICKS);
 
-        fill(world,
-                cx - 1, y + 6, cz - 1,
-                cx + 1, y + 8, cz + 1,
-                Blocks.CUT_COPPER);
+        fill(world, -2, BASE_Y + 4, -2,
+                2, BASE_Y + 5, 2, Blocks.POLISHED_ANDESITE);
 
-        set(world, cx, y + 9, cz,
-                Blocks.GOLD_BLOCK);
+        set(world, 0, BASE_Y + 6, 0, Blocks.GOLD_BLOCK);
+
+        set(world, 0, BASE_Y + 7, 0, Blocks.GOLD_BLOCK);
     }
 
-    // ==========================================
-    // ЖИЛЫЕ РАЙОНЫ
-    // ==========================================
+    // ЖИЛЫЕ ДОМА
 
-    private static void buildResidentialDistrict(
-            ServerWorld world, int cx, int cz, int y
-    ) {
+    private static void buildResidentialDistrict(ServerWorld world) {
 
-        // Хрущёвки
-        apartment(world, cx - 65, cz - 65, y,
-                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+        int[][] positions = {
+                {-75, -75}, {-55, -75}, {-75, -55},
+                {55, -75}, {75, -75}, {75, -55},
+                {-75, 55}, {-55, 75}, {-75, 75},
+                {55, 55}, {75, 55}, {75, 75}
+        };
 
-        apartment(world, cx + 65, cz - 65, y,
-                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+        for (int i = 0; i < positions.length; i++) {
 
-        apartment(world, cx - 65, cz + 65, y,
-                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+            int x = positions[i][0];
+            int z = positions[i][1];
 
-        apartment(world, cx + 65, cz + 65, y,
-                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+            int floors = (i % 3 == 0) ? 9 : 5;
 
-        // Панельные девятиэтажки
-        apartment(world, cx - 65, cz, y,
-                9, Blocks.LIGHT_GRAY_CONCRETE,
-                Blocks.WHITE_CONCRETE);
-
-        apartment(world, cx + 65, cz, y,
-                9, Blocks.LIGHT_GRAY_CONCRETE,
-                Blocks.WHITE_CONCRETE);
-
-        // Кирпичные пятиэтажки
-        apartment(world, cx, cz - 65, y,
-                5, Blocks.BRICKS,
-                Blocks.RED_TERRACOTTA);
-
-        apartment(world, cx, cz + 65, y,
-                5, Blocks.BRICKS,
-                Blocks.RED_TERRACOTTA);
+            buildApartment(world, x, z, floors, i % 2 == 0);
+        }
     }
 
-    private static void apartment(
+    private static void buildApartment(
             ServerWorld world,
             int x,
             int z,
-            int y,
             int floors,
-            Block wall,
-            Block decoration
+            boolean brick
     ) {
 
-        int width = 17;
-        int depth = 13;
         int height = floors * 4;
 
-        // Стены здания
-        fill(world,
-                x - 8, y + 1, z - 6,
-                x + 8, y + height, z + 6,
-                wall);
+        Block wall = brick
+                ? Blocks.BRICKS
+                : Blocks.LIGHT_GRAY_CONCRETE;
 
-        // Внутреннее пространство
-        fill(world,
-                x - 7, y + 2, z - 5,
-                x + 7, y + height - 1, z + 5,
+        fill(world, x, BASE_Y + 1, z,
+                x + 16, BASE_Y + height, z + 12, wall);
+
+        fill(world, x + 1, BASE_Y + 2, z + 1,
+                x + 15, BASE_Y + height - 1, z + 11,
                 Blocks.AIR);
 
         for (int floor = 0; floor < floors; floor++) {
 
-            int fy = y + 1 + floor * 4;
+            int y = BASE_Y + 1 + floor * 4;
 
-            // Пол этажа
-            fill(world,
-                    x - 7, fy, z - 5,
-                    x + 7, fy, z + 5,
+            fill(world, x + 1, y, z + 1,
+                    x + 15, y, z + 11,
                     Blocks.SPRUCE_PLANKS);
 
-            // Окна
-            for (int dx = -6; dx <= 6; dx += 3) {
+            for (int wx = x + 2; wx <= x + 14; wx += 3) {
 
-                set(world, x + dx, fy + 2,
-                        z - 6, Blocks.GLASS_PANE);
-
-                set(world, x + dx, fy + 2,
-                        z + 6, Blocks.GLASS_PANE);
+                set(world, wx, y + 2, z, Blocks.GLASS);
+                set(world, wx, y + 2, z + 12, Blocks.GLASS);
             }
 
-            // Декоративная полоса
-            fill(world,
-                    x - 8, fy + 3, z - 6,
-                    x + 8, fy + 3, z + 6,
-                    decoration);
+            for (int wz = z + 2; wz <= z + 10; wz += 3) {
 
-            // Балконы
-            if (floor > 0) {
-                balcony(world, x, fy, z - 7);
-                balcony(world, x, fy, z + 7);
+                set(world, x, y + 2, wz, Blocks.GLASS);
+                set(world, x + 16, y + 2, wz, Blocks.GLASS);
             }
 
-            // Мебель в квартирах
-            furnishApartment(world, x, fy, z);
+            // Внутренние перегородки квартир
+
+            fill(world, x + 7, y + 1, z + 1,
+                    x + 7, y + 3, z + 11,
+                    wall);
+
+            fill(world, x + 8, y + 1, z + 6,
+                    x + 15, y + 3, z + 6,
+                    wall);
+
+            // Мебель
+
+            buildApartmentFurniture(world, x, y, z);
         }
 
-        // Крыша
-        fill(world,
-                x - 9, y + height + 1, z - 7,
-                x + 9, y + height + 1, z + 7,
-                Blocks.DARK_OAK_SLAB);
-
-        // Вход
-        fill(world,
-                x - 2, y + 1, z - 8,
-                x + 2, y + 1, z - 6,
-                Blocks.STONE_BRICKS);
-
-        set(world, x, y + 1, z - 6,
-                Blocks.OAK_DOOR);
-
-        set(world, x - 2, y + 3, z - 6,
-                Blocks.LANTERN);
-
-        set(world, x + 2, y + 3, z - 6,
-                Blocks.LANTERN);
-    }
-
-    private static void balcony(
-            ServerWorld world, int x, int y, int z
-    ) {
-        fill(world,
-                x - 2, y, z - 1,
-                x + 2, y, z + 1,
-                Blocks.STONE_BRICKS);
-
-        fill(world,
-                x - 2, y + 1, z,
-                x + 2, y + 1, z,
-                Blocks.IRON_BARS);
-    }
-
-    // ==========================================
-    // ОБСТАНОВКА В КВАРТИРАХ
-    // ==========================================
-
-    private static void furnishApartment(
-            ServerWorld world, int x, int y, int z
-    ) {
-
-        // Гостиная
-        set(world, x - 4, y + 1, z - 3,
-                Blocks.SPRUCE_STAIRS);
-
-        set(world, x - 3, y + 1, z - 3,
-                Blocks.SPRUCE_STAIRS);
-
-        set(world, x - 4, y + 1, z - 1,
-                Blocks.WHITE_CARPET);
-
-        set(world, x - 2, y + 1, z - 1,
-                Blocks.BOOKSHELF);
-
-        // Кухня
-        set(world, x + 4, y + 1, z - 3,
-                Blocks.CRAFTING_TABLE);
-
-        set(world, x + 3, y + 1, z - 3,
-                Blocks.FURNACE);
-
-        set(world, x + 4, y + 1, z - 4,
-                Blocks.BARREL);
-
-        set(world, x + 2, y + 1, z - 4,
-                Blocks.CHEST);
-
-        // Спальня
-        set(world, x + 4, y + 1, z + 3,
-                Blocks.BOOKSHELF);
-
-        set(world, x + 3, y + 1, z + 3,
-                Blocks.BARREL);
-
-        set(world, x + 2, y + 1, z + 3,
-                Blocks.WHITE_CARPET);
-
-        // Освещение
-        set(world, x, y + 3, z,
-                Blocks.LANTERN);
-    }
-
-    // ==========================================
-    // МАГАЗИНЫ
-    // ==========================================
-
-    private static void buildShops(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-        shop(world, cx - 30, cz - 60, y);
-        shop(world, cx + 30, cz - 60, y);
-        shop(world, cx - 30, cz + 60, y);
-        shop(world, cx + 30, cz + 60, y);
-    }
-
-    private static void shop(
-            ServerWorld world, int x, int z, int y
-    ) {
-
-        fill(world,
-                x - 7, y + 1, z - 5,
-                x + 7, y + 5, z + 5,
-                Blocks.BRICKS);
-
-        fill(world,
-                x - 6, y + 2, z - 4,
-                x + 6, y + 4, z + 4,
-                Blocks.AIR);
-
-        // Витрины
-        for (int dx = -5; dx <= 5; dx += 2) {
-            set(world, x + dx, y + 3, z - 5,
-                    Blocks.GLASS_PANE);
-        }
-
-        // Вход
-        set(world, x, y + 1, z - 5,
-                Blocks.OAK_DOOR);
-
-        // Касса
-        set(world, x, y + 2, z,
-                Blocks.CRAFTING_TABLE);
-
-        // Полки
-        set(world, x - 4, y + 2, z + 2,
-                Blocks.BARREL);
-
-        set(world, x + 4, y + 2, z + 2,
-                Blocks.BARREL);
-
-        set(world, x - 4, y + 2, z - 1,
-                Blocks.BOOKSHELF);
-
-        set(world, x + 4, y + 2, z - 1,
-                Blocks.BOOKSHELF);
-
-        set(world, x, y + 5, z,
-                Blocks.LANTERN);
-
-        // Крыша
-        fill(world,
-                x - 8, y + 6, z - 6,
-                x + 8, y + 6, z + 6,
-                Blocks.STONE_BRICKS);
-    }
-
-    // ==========================================
-    // ЧАСТНЫЙ СЕКТОР
-    // ==========================================
-
-    private static void buildPrivateSector(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-
-        house(world, cx - 85, cz, y);
-        house(world, cx + 85, cz, y);
-        house(world, cx - 85, cz + 25, y);
-        house(world, cx + 85, cz + 25, y);
-    }
-
-    private static void house(
-            ServerWorld world, int x, int z, int y
-    ) {
-
-        // Дом
-        fill(world,
-                x - 5, y + 1, z - 5,
-                x + 5, y + 5, z + 5,
-                Blocks.BRICKS);
-
-        // Внутреннее помещение
-        fill(world,
-                x - 4, y + 2, z - 4,
-                x + 4, y + 4, z + 4,
-                Blocks.AIR);
-
-        // Пол
-        fill(world,
-                x - 4, y + 1, z - 4,
-                x + 4, y + 1, z + 4,
-                Blocks.OAK_PLANKS);
-
-        // Крыша
-        fill(world,
-                x - 6, y + 6, z - 6,
-                x + 6, y + 6, z + 6,
-                Blocks.DARK_OAK_PLANKS);
-
-        // Окна
-        set(world, x - 2, y + 3, z - 5,
-                Blocks.GLASS_PANE);
-
-        set(world, x + 2, y + 3, z - 5,
-                Blocks.GLASS_PANE);
-
-        // Дверь
-        set(world, x, y + 2, z - 5,
-                Blocks.OAK_DOOR);
-
-        // Мебель
-        set(world, x - 2, y + 2, z + 2,
-                Blocks.BARREL);
-
-        set(world, x + 2, y + 2, z + 2,
-                Blocks.CRAFTING_TABLE);
-
-        set(world, x, y + 2, z,
-                Blocks.WHITE_CARPET);
-
-        // Забор
-        fill(world,
-                x - 8, y + 1, z - 8,
-                x + 8, y + 1, z - 8,
-                Blocks.OAK_FENCE);
-
-        fill(world,
-                x - 8, y + 1, z + 8,
-                x + 8, y + 1, z + 8,
-                Blocks.OAK_FENCE);
-
-        fill(world,
-                x - 8, y + 1, z - 8,
-                x - 8, y + 1, z + 8,
-                Blocks.OAK_FENCE);
-
-        fill(world,
-                x + 8, y + 1, z - 8,
-                x + 8, y + 1, z + 8,
-                Blocks.OAK_FENCE);
-    }
-
-    // ==========================================
-    // ПАРКИ И ДЕКОРАЦИИ
-    // ==========================================
-
-    private static void buildParks(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-
-        for (int x = -90; x <= 90; x += 20) {
-            for (int z = -90; z <= 90; z += 20) {
-
-                if (Math.abs(x) < 30 && Math.abs(z) < 30) {
-                    continue;
-                }
-
-                if (Math.abs(x) == 40 || Math.abs(z) == 40) {
-                    continue;
-                }
-
-                buildTree(world, cx + x, y, cz + z);
-            }
-        }
-
-        buildBench(world, cx - 25, y, cz - 25);
-        buildBench(world, cx + 25, y, cz + 25);
-    }
-
-    private static void buildTree(
-            ServerWorld world, int x, int y, int z
-    ) {
-
-        fill(world,
-                x, y + 1, z,
-                x, y + 5, z,
-                Blocks.OAK_LOG);
-
-        fill(world,
-                x - 2, y + 4, z - 2,
-                x + 2, y + 7, z + 2,
-                Blocks.OAK_LEAVES);
-
-        set(world, x, y + 8, z,
-                Blocks.OAK_LEAVES);
-    }
-
-    private static void buildBench(
-            ServerWorld world, int x, int y, int z
-    ) {
-        fill(world,
-                x - 1, y + 1, z,
-                x + 1, y + 1, z,
-                Blocks.SPRUCE_SLAB);
-
-        set(world, x - 1, y + 1, z - 1,
-                Blocks.SPRUCE_STAIRS);
-
-        set(world, x + 1, y + 1, z - 1,
-                Blocks.SPRUCE_STAIRS);
-    }
-
-    // ==========================================
-    // АВТОБУСНЫЕ ОСТАНОВКИ
-    // ==========================================
-
-    private static void buildBusStops(
-            ServerWorld world, int cx, int cz, int y
-    ) {
-        busStop(world, cx - 20, cz + 40, y);
-        busStop(world, cx + 20, cz - 40, y);
-        busStop(world, cx - 40, cz - 20, y);
-        busStop(world, cx + 40, cz + 20, y);
-    }
-
-    private static void busStop(
-            ServerWorld world, int x, int z, int y
-    ) {
-
-        // Площадка
-        fill(world,
-                x - 3, y + 1, z - 2,
-                x + 3, y + 1, z + 2,
-                Blocks.STONE_BRICKS);
-
-        // Стойки
-        fill(world,
-                x - 3, y + 2, z - 2,
-                x - 3, y + 4, z - 2,
-                Blocks.IRON_BLOCK);
-
-        fill(world,
-                x + 3, y + 2, z - 2,
-                x + 3, y + 4, z - 2,
-                Blocks.IRON_BLOCK);
-
-        // Крыша
-        fill(world,
-                x - 3, y + 5, z - 2,
-                x + 3, y + 5, z + 2,
+        fill(world, x, BASE_Y + height + 1, z,
+                x + 16, BASE_Y + height + 1, z + 12,
                 Blocks.GRAY_CONCRETE);
 
-        // Скамейка
-        buildBench(world, x, y, z + 1);
+        // Подъезд
 
-        // Освещение
-        set(world, x + 3, y + 4, z + 2,
-                Blocks.LANTERN);
+        fill(world, x + 6, BASE_Y + 1, z - 1,
+                x + 10, BASE_Y + 3, z - 1,
+                Blocks.AIR);
+
+        set(world, x + 8, BASE_Y + 1, z - 2,
+                Blocks.STONE_BRICKS);
     }
 
-    // ==========================================
-    // ОБЩИЕ МЕТОДЫ
-    // ==========================================
+    // МЕБЕЛЬ
+
+    private static void buildApartmentFurniture(
+            ServerWorld world,
+            int x,
+            int y,
+            int z
+    ) {
+
+        // Гостиная: диван
+
+        set(world, x + 2, y + 1, z + 2, Blocks.SPRUCE_STAIRS);
+        set(world, x + 3, y + 1, z + 2, Blocks.SPRUCE_STAIRS);
+
+        set(world, x + 2, y + 2, z + 2, Blocks.WHITE_CARPET);
+        set(world, x + 3, y + 2, z + 2, Blocks.WHITE_CARPET);
+
+        // Телевизор
+
+        fill(world, x + 4, y + 1, z + 1,
+                x + 5, y + 3, z + 1,
+                Blocks.BLACK_CONCRETE);
+
+        // Шкаф
+
+        fill(world, x + 2, y + 1, z + 4,
+                x + 3, y + 3, z + 4,
+                Blocks.BARREL);
+
+        // Кухня
+
+        set(world, x + 9, y + 1, z + 2, Blocks.FURNACE);
+        set(world, x + 10, y + 1, z + 2, Blocks.CRAFTING_TABLE);
+        set(world, x + 11, y + 1, z + 2, Blocks.BARREL);
+
+        // Раковина
+
+        set(world, x + 10, y + 1, z + 9, Blocks.CAULDRON);
+
+        // Душевая
+
+        fill(world, x + 12, y + 1, z + 8,
+                x + 14, y + 3, z + 8,
+                Blocks.GLASS_PANE);
+
+        set(world, x + 13, y + 1, z + 9, Blocks.LIGHT_BLUE_CARPET);
+
+        // Освещение
+
+        set(world, x + 8, y + 3, z + 5, Blocks.LANTERN);
+    }
+
+    // ЧАСТНЫЙ СЕКТОР
+
+    private static void buildPrivateSector(ServerWorld world) {
+
+        int[][] houses = {
+                {-90, 15}, {-75, 15}, {-90, 30},
+                {55, 15}, {70, 15}, {85, 30},
+                {-90, -15}, {-75, -30},
+                {55, -15}, {70, -30}
+        };
+
+        for (int[] house : houses) {
+            buildHouse(world, house[0], house[1]);
+        }
+    }
+
+    private static void buildHouse(ServerWorld world, int x, int z) {
+
+        fill(world, x, BASE_Y + 1, z,
+                x + 10, BASE_Y + 5, z + 8,
+                Blocks.BRICKS);
+
+        fill(world, x + 1, BASE_Y + 2, z + 1,
+                x + 9, BASE_Y + 4, z + 7,
+                Blocks.AIR);
+
+        fill(world, x, BASE_Y + 6, z,
+                x + 10, BASE_Y + 6, z + 8,
+                Blocks.DARK_OAK_PLANKS);
+
+        set(world, x + 2, BASE_Y + 3, z, Blocks.GLASS);
+        set(world, x + 8, BASE_Y + 3, z, Blocks.GLASS);
+
+        set(world, x + 2, BASE_Y + 2, z + 3,
+                Blocks.SPRUCE_STAIRS);
+
+        set(world, x + 5, BASE_Y + 2, z + 2,
+                Blocks.WHITE_CARPET);
+
+        set(world, x + 7, BASE_Y + 2, z + 5,
+                Blocks.BARREL);
+
+        set(world, x + 5, BASE_Y + 2, z + 6,
+                Blocks.CRAFTING_TABLE);
+
+        buildFence(world, x - 1, z - 1, 12, 10);
+    }
+
+    private static void buildFence(
+            ServerWorld world,
+            int x,
+            int z,
+            int width,
+            int depth
+    ) {
+
+        for (int i = 0; i < width; i++) {
+            set(world, x + i, BASE_Y + 1, z,
+                    Blocks.OAK_FENCE);
+
+            set(world, x + i, BASE_Y + 1, z + depth,
+                    Blocks.OAK_FENCE);
+        }
+
+        for (int i = 0; i <= depth; i++) {
+            set(world, x, BASE_Y + 1, z + i,
+                    Blocks.OAK_FENCE);
+
+            set(world, x + width, BASE_Y + 1, z + i,
+                    Blocks.OAK_FENCE);
+        }
+    }
+
+    // КАЗИНО
+
+    private static void buildCasino(ServerWorld world) {
+
+        buildLargeBuilding(
+                world, -25, -85, 25, 16,
+                Blocks.RED_CONCRETE
+        );
+
+        fill(world, -20, BASE_Y + 2, -80,
+                20, BASE_Y + 2, -80,
+                Blocks.GOLD_BLOCK);
+
+        set(world, 0, BASE_Y + 3, -85, Blocks.GOLD_BLOCK);
+
+        // Стойка кассира
+
+        fill(world, -8, BASE_Y + 2, -78,
+                8, BASE_Y + 2, -78,
+                Blocks.SPRUCE_PLANKS);
+
+        // Игровые столы
+
+        for (int x = -12; x <= 12; x += 8) {
+
+            fill(world, x, BASE_Y + 2, -72,
+                    x + 3, BASE_Y + 2, -69,
+                    Blocks.GREEN_WOOL);
+        }
+
+        // Освещение
+
+        set(world, -10, BASE_Y + 5, -73, Blocks.LANTERN);
+        set(world, 10, BASE_Y + 5, -73, Blocks.LANTERN);
+    }
+
+    // ЗАВОД
+
+    private static void buildFactory(ServerWorld world) {
+
+        buildLargeBuilding(
+                world, -95, 55, 35, 25,
+                Blocks.GRAY_CONCRETE
+        );
+
+        // Производственные станки
+
+        for (int x = -85; x <= -65; x += 7) {
+
+            fill(world, x, BASE_Y + 2, 65,
+                    x + 3, BASE_Y + 3, 68,
+                    Blocks.IRON_BLOCK);
+
+            set(world, x + 1, BASE_Y + 4, 66,
+                    Blocks.REDSTONE_LAMP);
+        }
+
+        // Трубы
+
+        fill(world, -90, BASE_Y + 26, 65,
+                -87, BASE_Y + 30, 68,
+                Blocks.IRON_BLOCK);
+    }
+
+    // МАГАЗИНЫ
+
+    private static void buildShops(ServerWorld world) {
+
+        for (int i = 0; i < 4; i++) {
+
+            int x = -30 + i * 17;
+
+            buildLargeBuilding(
+                    world, x, 55, 12, 10,
+                    Blocks.BRICKS
+            );
+
+            // Витрины
+
+            fill(world, x + 2, BASE_Y + 3, 55,
+                    x + 9, BASE_Y + 3, 55,
+                    Blocks.GLASS);
+
+            // Прилавок
+
+            fill(world, x + 3, BASE_Y + 2, 61,
+                    x + 8, BASE_Y + 2, 61,
+                    Blocks.SPRUCE_PLANKS);
+
+            set(world, x + 4, BASE_Y + 2, 63,
+                    Blocks.BARREL);
+
+            set(world, x + 7, BASE_Y + 2, 63,
+                    Blocks.CHEST);
+        }
+    }
+
+    // СКЛАДЫ
+
+    private static void buildWarehouses(ServerWorld world) {
+
+        buildLargeBuilding(
+                world, 55, 85, 30, 18,
+                Blocks.LIGHT_GRAY_CONCRETE
+        );
+
+        for (int x = 60; x <= 78; x += 6) {
+            set(world, x, BASE_Y + 2, 90, Blocks.BARREL);
+            set(world, x, BASE_Y + 3, 90, Blocks.BARREL);
+        }
+    }
+
+    // АДМИНИСТРАЦИЯ
+
+    private static void buildAdministration(ServerWorld world) {
+
+        buildLargeBuilding(
+                world, -15, 55, 22, 14,
+                Blocks.QUARTZ_BLOCK
+        );
+
+        fill(world, -10, BASE_Y + 2, 56,
+                10, BASE_Y + 2, 56,
+                Blocks.SMOOTH_QUARTZ);
+
+        set(world, 0, BASE_Y + 5, 55, Blocks.GOLD_BLOCK);
+    }
+
+    // ОБЩЕЕ ЗДАНИЕ
+
+    private static void buildLargeBuilding(
+            ServerWorld world,
+            int x,
+            int z,
+            int width,
+            int depth,
+            Block material
+    ) {
+
+        fill(world, x, BASE_Y + 1, z,
+                x + width, BASE_Y + 9, z + depth,
+                material);
+
+        fill(world, x + 1, BASE_Y + 2, z + 1,
+                x + width - 1, BASE_Y + 8, z + depth - 1,
+                Blocks.AIR);
+
+        fill(world, x, BASE_Y + 10, z,
+                x + width, BASE_Y + 10, z + depth,
+                Blocks.GRAY_CONCRETE);
+
+        // Окна
+
+        for (int wx = x + 2; wx < x + width - 1; wx += 3) {
+            set(world, wx, BASE_Y + 4, z, Blocks.GLASS);
+            set(world, wx, BASE_Y + 6, z, Blocks.GLASS);
+        }
+
+        // Вход
+
+        fill(world, x + width / 2 - 1, BASE_Y + 1, z,
+                x + width / 2 + 1, BASE_Y + 3, z,
+                Blocks.AIR);
+    }
+
+    // ПАРКИ
+
+    private static void buildParks(ServerWorld world) {
+
+        for (int x = -90; x <= -55; x += 7) {
+            for (int z = -20; z <= 20; z += 8) {
+
+                buildTree(world, x, z);
+            }
+        }
+
+        for (int x = 55; x <= 90; x += 7) {
+            for (int z = -20; z <= 20; z += 8) {
+
+                buildTree(world, x, z);
+            }
+        }
+    }
+
+    private static void buildTree(ServerWorld world, int x, int z) {
+
+        fill(world, x, BASE_Y + 1, z,
+                x, BASE_Y + 5, z, Blocks.OAK_LOG);
+
+        fill(world, x - 2, BASE_Y + 4, z - 2,
+                x + 2, BASE_Y + 7, z + 2,
+                Blocks.OAK_LEAVES);
+    }
+
+    // ФОНАРИ
+
+    private static void buildStreetLights(ServerWorld world) {
+
+        for (int z = -90; z <= 90; z += 12) {
+            buildStreetLight(world, -45, z);
+            buildStreetLight(world, 45, z);
+        }
+
+        for (int x = -90; x <= 90; x += 12) {
+            buildStreetLight(world, x, -45);
+            buildStreetLight(world, x, 45);
+        }
+    }
+
+    private static void buildStreetLight(
+            ServerWorld world,
+            int x,
+            int z
+    ) {
+
+        fill(world, x, BASE_Y + 1, z,
+                x, BASE_Y + 5, z, Blocks.IRON_BARS);
+
+        set(world, x, BASE_Y + 6, z, Blocks.LANTERN);
+    }
+
+    // СКАМЕЙКИ
+
+    private static void buildBench(
+            ServerWorld world,
+            int x,
+            int z
+    ) {
+
+        set(world, x, BASE_Y + 1, z,
+                Blocks.SPRUCE_STAIRS);
+
+        set(world, x + 1, BASE_Y + 1, z,
+                Blocks.SPRUCE_STAIRS);
+    }
+
+    // УСТАНОВКА БЛОКОВ
 
     private static void fill(
             ServerWorld world,
@@ -665,10 +583,20 @@ public class CityGenerator {
             int x2, int y2, int z2,
             Block block
     ) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    set(world, x, y, z, block);
+
+        for (int x = Math.min(x1, x2);
+             x <= Math.max(x1, x2); x++) {
+
+            for (int y = Math.min(y1, y2);
+                 y <= Math.max(y1, y2); y++) {
+
+                for (int z = Math.min(z1, z2);
+                     z <= Math.max(z1, z2); z++) {
+
+                    world.setBlockState(
+                            new BlockPos(x, y, z),
+                            block.getDefaultState()
+                    );
                 }
             }
         }
@@ -676,13 +604,15 @@ public class CityGenerator {
 
     private static void set(
             ServerWorld world,
-            int x, int y, int z,
+            int x,
+            int y,
+            int z,
             Block block
     ) {
+
         world.setBlockState(
                 new BlockPos(x, y, z),
-                block.getDefaultState(),
-                3
+                block.getDefaultState()
         );
     }
 }
