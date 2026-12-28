@@ -2,6 +2,7 @@ package ru.novograd;
 
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
@@ -15,13 +16,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class JobManager {
 
-    private static final Map<UUID, String> jobs =
+    private static final Map<UUID, String> JOBS =
             new ConcurrentHashMap<>();
 
-    private static final Map<String, Long> salaries =
+    private static final Map<String, Long> SALARIES =
             new ConcurrentHashMap<>();
 
-    private static Path file;
+    private static Path dataFile;
     private static boolean initialized = false;
     private static int ticks = 0;
 
@@ -30,13 +31,13 @@ public class JobManager {
         if (initialized) return;
         initialized = true;
 
-        salaries.put("Рабочий завода", 500L);
-        salaries.put("Мастер производства", 800L);
-        salaries.put("Начальник цеха", 1200L);
-        salaries.put("Продавец", 450L);
-        salaries.put("Кассир казино", 600L);
-        salaries.put("Администратор казино", 900L);
-        salaries.put("Сотрудник администрации", 700L);
+        SALARIES.put("Рабочий завода", 500L);
+        SALARIES.put("Мастер производства", 800L);
+        SALARIES.put("Начальник цеха", 1200L);
+        SALARIES.put("Продавец", 450L);
+        SALARIES.put("Кассир казино", 600L);
+        SALARIES.put("Администратор казино", 900L);
+        SALARIES.put("Сотрудник администрации", 700L);
 
         UseEntityCallback.EVENT.register(
             (player, world, hand, entity, hit) -> {
@@ -61,7 +62,7 @@ public class JobManager {
 
                 if (sp.isSneaking()) {
 
-                    if (jobs.remove(sp.getUuid()) != null) {
+                    if (JOBS.remove(sp.getUuid()) != null) {
                         save();
 
                         sp.sendMessage(
@@ -73,13 +74,13 @@ public class JobManager {
                     }
                 }
 
-                Long salary = salaries.get(name);
+                Long salary = SALARIES.get(name);
 
                 if (salary == null) {
                     return ActionResult.PASS;
                 }
 
-                jobs.put(sp.getUuid(), name);
+                JOBS.put(sp.getUuid(), name);
                 save();
 
                 sp.sendMessage(
@@ -103,9 +104,9 @@ public class JobManager {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
 
-            if (file == null) {
+            if (dataFile == null) {
 
-                file = server.getSavePath(
+                dataFile = server.getSavePath(
                     WorldSavePath.ROOT
                 ).resolve("novograd-jobs.txt");
 
@@ -121,11 +122,13 @@ public class JobManager {
             for (ServerPlayerEntity player :
                 server.getPlayerManager().getPlayerList()) {
 
-                String job = jobs.get(player.getUuid());
+                String job = JOBS.get(player.getUuid());
 
                 if (job == null) continue;
 
-                long salary = salaries.get(job);
+                Long salary = SALARIES.get(job);
+
+                if (salary == null) continue;
 
                 EconomyManager.addMoney(player, salary);
 
@@ -140,24 +143,24 @@ public class JobManager {
     }
 
     public static String getJobName(UUID uuid) {
-        return jobs.getOrDefault(
+        return JOBS.getOrDefault(
             uuid,
             "Безработный"
         );
     }
 
     public static boolean hasJob(UUID uuid) {
-        return jobs.containsKey(uuid);
+        return JOBS.containsKey(uuid);
     }
 
     private static void save() {
 
-        if (file == null) return;
+        if (dataFile == null) return;
 
         StringBuilder data = new StringBuilder();
 
         for (Map.Entry<UUID, String> entry :
-            jobs.entrySet()) {
+            JOBS.entrySet()) {
 
             data.append(entry.getKey());
             data.append("|");
@@ -166,19 +169,25 @@ public class JobManager {
         }
 
         try {
-            Files.writeString(file, data.toString());
+            Files.writeString(
+                dataFile,
+                data.toString()
+            );
         } catch (Exception e) {
-            System.err.println(e.getMessage());
+            System.err.println(
+                "Ошибка сохранения профессий: "
+                + e.getMessage()
+            );
         }
     }
 
     private static void load() {
 
-        if (file == null) return;
-        if (!Files.exists(file)) return;
+        if (dataFile == null) return;
+        if (!Files.exists(dataFile)) return;
 
         try {
-            for (String line : Files.readAllLines(file)) {
+            for (String line : Files.readAllLines(dataFile)) {
 
                 String[] parts = line.split("\\|", 2);
 
@@ -186,12 +195,15 @@ public class JobManager {
 
                 UUID uuid = UUID.fromString(parts[0]);
 
-                if (salaries.containsKey(parts[1])) {
-                    jobs.put(uuid, parts[1]);
+                if (SALARIES.containsKey(parts[1])) {
+                    JOBS.put(uuid, parts[1]);
                 }
             }
         } catch (Exception e) {
-            System.err.println(e.getMessage());
+            System.err.println(
+                "Ошибка загрузки профессий: "
+                + e.getMessage()
+            );
         }
     }
 }
