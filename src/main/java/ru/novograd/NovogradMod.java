@@ -37,26 +37,33 @@ public class NovogradMod implements ModInitializer {
                     .getSavePath(WorldSavePath.ROOT)
                     .resolve("novograd-generated.txt");
 
-            if (Files.exists(marker)) {
-                LOGGER.info("НОВОГРАД уже существует в этом мире.");
-                return;
+            if (!Files.exists(marker)) {
+
+                LOGGER.info("Начинается строительство НОВОГРАДА!");
+
+                CityGenerator.generate(world);
+
+                try {
+                    Files.writeString(
+                            marker,
+                            "Novograd generated successfully"
+                    );
+
+                    LOGGER.info("НОВОГРАД построен!");
+
+                } catch (IOException e) {
+                    LOGGER.error("Ошибка сохранения города.", e);
+                }
+
+            } else {
+
+                LOGGER.info("Город Новоград уже существует.");
             }
 
-            LOGGER.info("Начинается строительство НОВОГРАДА!");
+            // Создание работников предприятий
+            NpcManager.spawnWorkers(world);
 
-            CityGenerator.generate(world);
-
-            try {
-                Files.writeString(
-                        marker,
-                        "Novograd generated successfully"
-                );
-
-                LOGGER.info("НОВОГРАД успешно построен!");
-
-            } catch (IOException e) {
-                LOGGER.error("Не удалось сохранить отметку генерации.", e);
-            }
+            LOGGER.info("Системы Новограда загружены!");
         });
 
         LOGGER.info("НОВОГРАД успешно загружен!");
