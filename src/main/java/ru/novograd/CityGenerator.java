@@ -1,5 +1,6 @@
 package ru.novograd;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -17,138 +18,92 @@ public class CityGenerator {
 
         BlockPos spawn = world.getSpawnPos();
 
-        int centerX = spawn.getX();
-        int centerZ = spawn.getZ();
+        int cx = spawn.getX();
+        int cz = spawn.getZ();
 
         int groundY = world.getTopY(
                 Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
-                centerX,
-                centerZ
+                cx,
+                cz
         );
 
-        buildFlatArea(world, centerX, centerZ, groundY);
-        buildRoads(world, centerX, centerZ, groundY);
-        buildCentralSquare(world, centerX, centerZ, groundY);
-        buildMonument(world, centerX, centerZ, groundY);
-        buildBuildings(world, centerX, centerZ, groundY);
+        buildFlatArea(world, cx, cz, groundY);
+        buildRoads(world, cx, cz, groundY);
+        buildCentralSquare(world, cx, cz, groundY);
+        buildMonument(world, cx, cz, groundY);
+        buildDistricts(world, cx, cz, groundY);
 
         world.setSpawnPos(
-                new BlockPos(centerX, groundY + 1, centerZ),
+                new BlockPos(cx, groundY + 1, cz),
                 0
         );
     }
 
     private static void buildFlatArea(
-            ServerWorld world,
-            int centerX,
-            int centerZ,
-            int groundY
+            ServerWorld world, int cx, int cz, int y
     ) {
         for (int x = -HALF_SIZE; x <= HALF_SIZE; x++) {
             for (int z = -HALF_SIZE; z <= HALF_SIZE; z++) {
 
-                for (int y = groundY - 5; y <= groundY + 30; y++) {
+                for (int h = y - 5; h <= y + 40; h++) {
 
-                    BlockPos pos = new BlockPos(
-                            centerX + x,
-                            y,
-                            centerZ + z
-                    );
+                    Block block;
 
-                    if (y < groundY - 1) {
-                        world.setBlockState(
-                                pos,
-                                Blocks.STONE.getDefaultState(),
-                                3
-                        );
-                    } else if (y == groundY - 1) {
-                        world.setBlockState(
-                                pos,
-                                Blocks.DIRT.getDefaultState(),
-                                3
-                        );
-                    } else if (y == groundY) {
-                        world.setBlockState(
-                                pos,
-                                Blocks.GRASS_BLOCK.getDefaultState(),
-                                3
-                        );
+                    if (h < y - 1) {
+                        block = Blocks.STONE;
+                    } else if (h == y - 1) {
+                        block = Blocks.DIRT;
+                    } else if (h == y) {
+                        block = Blocks.GRASS_BLOCK;
                     } else {
-                        world.setBlockState(
-                                pos,
-                                Blocks.AIR.getDefaultState(),
-                                3
-                        );
+                        block = Blocks.AIR;
                     }
+
+                    set(world, cx + x, h, cz + z, block);
                 }
             }
         }
     }
 
     private static void buildRoads(
-            ServerWorld world,
-            int cx,
-            int cz,
-            int y
+            ServerWorld world, int cx, int cz, int y
     ) {
-        for (int i = -HALF_SIZE; i <= HALF_SIZE; i++) {
+        for (int i = -100; i <= 100; i++) {
+            for (int w = -4; w <= 4; w++) {
 
-            for (int width = -4; width <= 4; width++) {
-
-                set(world, cx + i, y, cz + width,
+                set(world, cx + i, y, cz + w,
                         Blocks.GRAY_CONCRETE);
 
-                set(world, cx + width, y, cz + i,
+                set(world, cx + w, y, cz + i,
                         Blocks.GRAY_CONCRETE);
 
-                set(world, cx + i, y, cz + 40 + width,
+                set(world, cx + i, y, cz + 40 + w,
                         Blocks.GRAY_CONCRETE);
 
-                set(world, cx + i, y, cz - 40 + width,
+                set(world, cx + i, y, cz - 40 + w,
                         Blocks.GRAY_CONCRETE);
 
-                set(world, cx + 40 + width, y, cz + i,
+                set(world, cx + 40 + w, y, cz + i,
                         Blocks.GRAY_CONCRETE);
 
-                set(world, cx - 40 + width, y, cz + i,
+                set(world, cx - 40 + w, y, cz + i,
                         Blocks.GRAY_CONCRETE);
-            }
-        }
-
-        for (int i = -HALF_SIZE; i <= HALF_SIZE; i++) {
-            if (i % 12 == 0) {
-                set(world, cx + i, y + 1, cz,
-                        Blocks.WHITE_CONCRETE);
-
-                set(world, cx, y + 1, cz + i,
-                        Blocks.WHITE_CONCRETE);
             }
         }
     }
 
     private static void buildCentralSquare(
-            ServerWorld world,
-            int cx,
-            int cz,
-            int y
+            ServerWorld world, int cx, int cz, int y
     ) {
+        fill(world, cx - 15, y, cz - 15,
+                cx + 15, y, cz + 15,
+                Blocks.SMOOTH_STONE);
+
         for (int x = -15; x <= 15; x++) {
             for (int z = -15; z <= 15; z++) {
-
-                BlockPos pos = new BlockPos(cx + x, y, cz + z);
-
-                world.setBlockState(
-                        pos,
-                        Blocks.SMOOTH_STONE.getDefaultState(),
-                        3
-                );
-
                 if (Math.abs(x) == 15 || Math.abs(z) == 15) {
-                    world.setBlockState(
-                            pos,
-                            Blocks.STONE_BRICKS.getDefaultState(),
-                            3
-                    );
+                    set(world, cx + x, y, cz + z,
+                            Blocks.STONE_BRICKS);
                 }
             }
         }
@@ -156,61 +111,60 @@ public class CityGenerator {
         for (int i = -12; i <= 12; i += 4) {
             set(world, cx + i, y + 1, cz - 12,
                     Blocks.LANTERN);
-
             set(world, cx + i, y + 1, cz + 12,
                     Blocks.LANTERN);
         }
     }
 
     private static void buildMonument(
-            ServerWorld world,
-            int cx,
-            int cz,
-            int y
+            ServerWorld world, int cx, int cz, int y
     ) {
-        int mx = cx;
-        int mz = cz + 4;
-
-        fill(world, mx - 3, y + 1, mz - 3,
-                mx + 3, y + 3, mz + 3,
+        fill(world, cx - 3, y + 1, cz,
+                cx + 3, y + 3, cz + 7,
                 Blocks.POLISHED_ANDESITE);
 
-        fill(world, mx - 2, y + 4, mz - 2,
-                mx + 2, y + 5, mz + 2,
+        fill(world, cx - 2, y + 4, cz + 1,
+                cx + 2, y + 5, cz + 5,
                 Blocks.BRICKS);
 
-        fill(world, mx - 1, y + 6, mz - 1,
-                mx + 1, y + 8, mz + 1,
+        fill(world, cx - 1, y + 6, cz + 2,
+                cx + 1, y + 8, cz + 4,
                 Blocks.CUT_COPPER);
 
-        set(world, mx, y + 9, mz, Blocks.GOLD_BLOCK);
+        set(world, cx, y + 9, cz + 3,
+                Blocks.GOLD_BLOCK);
     }
 
-    private static void buildBuildings(
-            ServerWorld world,
-            int cx,
-            int cz,
-            int y
+    private static void buildDistricts(
+            ServerWorld world, int cx, int cz, int y
     ) {
-        int[] positions = {-85, -55, 55, 85};
 
-        for (int x : positions) {
-            for (int z : positions) {
+        // Хрущёвки
+        buildApartment(world, cx - 65, cz - 65, y,
+                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
 
-                buildApartment(
-                        world,
-                        cx + x,
-                        cz + z,
-                        y,
-                        5
-                );
-            }
-        }
+        buildApartment(world, cx + 65, cz - 65, y,
+                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
 
-        buildApartment(world, cx - 55, cz, y, 4);
-        buildApartment(world, cx + 55, cz, y, 4);
-        buildApartment(world, cx, cz - 55, y, 5);
-        buildApartment(world, cx, cz + 55, y, 5);
+        buildApartment(world, cx - 65, cz + 65, y,
+                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+
+        buildApartment(world, cx + 65, cz + 65, y,
+                5, Blocks.BRICKS, Blocks.BROWN_TERRACOTTA);
+
+        // Панельные девятиэтажки
+        buildApartment(world, cx - 65, cz, y,
+                9, Blocks.LIGHT_GRAY_CONCRETE, Blocks.WHITE_CONCRETE);
+
+        buildApartment(world, cx + 65, cz, y,
+                9, Blocks.LIGHT_GRAY_CONCRETE, Blocks.WHITE_CONCRETE);
+
+        // Кирпичные пятиэтажки
+        buildApartment(world, cx, cz - 65, y,
+                5, Blocks.BRICKS, Blocks.RED_TERRACOTTA);
+
+        buildApartment(world, cx, cz + 65, y,
+                5, Blocks.BRICKS, Blocks.RED_TERRACOTTA);
     }
 
     private static void buildApartment(
@@ -218,86 +172,110 @@ public class CityGenerator {
             int x,
             int z,
             int groundY,
-            int floors
+            int floors,
+            Block wall,
+            Block decoration
     ) {
-        int width = 13;
-        int depth = 11;
+
+        int width = 17;
+        int depth = 13;
         int height = floors * 4;
 
-        fill(
-                world,
-                x - width / 2,
-                groundY + 1,
-                z - depth / 2,
-                x + width / 2,
-                groundY + height,
-                z + depth / 2,
-                Blocks.BRICKS
-        );
+        // Наружные стены
+        fill(world,
+                x - width / 2, groundY + 1, z - depth / 2,
+                x + width / 2, groundY + height, z + depth / 2,
+                wall);
 
+        // Внутреннее пространство
+        fill(world,
+                x - width / 2 + 1, groundY + 1, z - depth / 2 + 1,
+                x + width / 2 - 1, groundY + height - 1, z + depth / 2 - 1,
+                Blocks.AIR);
+
+        // Этажи, окна и балконы
         for (int floor = 0; floor < floors; floor++) {
 
-            int floorY = groundY + 1 + floor * 4;
+            int fy = groundY + 1 + floor * 4;
 
-            for (int dx = -width / 2 + 1;
-                 dx < width / 2;
-                 dx++) {
+            fill(world,
+                    x - width / 2 + 1, fy, z - depth / 2 + 1,
+                    x + width / 2 - 1, fy, z + depth / 2 - 1,
+                    Blocks.SPRUCE_PLANKS);
 
-                for (int dz = -depth / 2 + 1;
-                     dz < depth / 2;
-                     dz++) {
+            for (int dx = -6; dx <= 6; dx += 3) {
 
-                    set(world, x + dx, floorY, z + dz,
-                            Blocks.AIR);
-
-                    set(world, x + dx, floorY + 1, z + dz,
-                            Blocks.AIR);
-                }
-            }
-
-            for (int dx = -5; dx <= 5; dx += 2) {
-                set(world, x + dx, floorY + 1,
+                set(world, x + dx, fy + 2,
                         z - depth / 2, Blocks.GLASS_PANE);
 
-                set(world, x + dx, floorY + 1,
+                set(world, x + dx, fy + 2,
                         z + depth / 2, Blocks.GLASS_PANE);
             }
 
-            for (int dz = -4; dz <= 4; dz += 2) {
+            for (int dz = -4; dz <= 4; dz += 3) {
+
                 set(world, x - width / 2,
-                        floorY + 1, z + dz,
-                        Blocks.GLASS_PANE);
+                        fy + 2, z + dz, Blocks.GLASS_PANE);
 
                 set(world, x + width / 2,
-                        floorY + 1, z + dz,
-                        Blocks.GLASS_PANE);
+                        fy + 2, z + dz, Blocks.GLASS_PANE);
+            }
+
+            // Декоративные полосы фасада
+            fill(world,
+                    x - width / 2, fy + 3, z - depth / 2,
+                    x + width / 2, fy + 3, z + depth / 2,
+                    decoration);
+
+            // Балконы
+            if (floor > 0) {
+                buildBalcony(world, x, fy, z - depth / 2 - 1);
+                buildBalcony(world, x, fy, z + depth / 2 + 1);
             }
         }
 
-        fill(
-                world,
-                x - width / 2 - 1,
-                groundY + height + 1,
-                z - depth / 2 - 1,
-                x + width / 2 + 1,
-                groundY + height + 1,
-                z + depth / 2 + 1,
-                Blocks.DARK_OAK_SLAB
-        );
+        // Крыша
+        fill(world,
+                x - width / 2 - 1, groundY + height + 1, z - depth / 2 - 1,
+                x + width / 2 + 1, groundY + height + 1, z + depth / 2 + 1,
+                Blocks.DARK_OAK_SLAB);
+
+        // Входная площадка
+        fill(world,
+                x - 2, groundY + 1, z - depth / 2 - 2,
+                x + 2, groundY + 1, z - depth / 2,
+                Blocks.STONE_BRICKS);
 
         set(world, x, groundY + 1, z - depth / 2,
                 Blocks.OAK_DOOR);
+
+        // Подъездное освещение
+        set(world, x - 2, groundY + 3, z - depth / 2,
+                Blocks.LANTERN);
+
+        set(world, x + 2, groundY + 3, z - depth / 2,
+                Blocks.LANTERN);
+    }
+
+    private static void buildBalcony(
+            ServerWorld world, int x, int y, int z
+    ) {
+        fill(world,
+                x - 2, y, z - 1,
+                x + 2, y, z + 1,
+                Blocks.STONE_BRICKS);
+
+        fill(world,
+                x - 2, y + 1, z,
+                x + 2, y + 1, z,
+                Blocks.IRON_BARS);
     }
 
     private static void fill(
             ServerWorld world,
-            int x1,
-            int y1,
-            int z1,
-            int x2,
-            int y2,
-            int z2,
-            net.minecraft.block.Block block
+            int x1, int y1, int z1,
+            int x2, int y2, int z2,
+            Block block
     ) {
         for (int x = x1; x <= x2; x++) {
             for (int y = y1; y <= y2; y++) {
@@ -310,10 +288,8 @@ public class CityGenerator {
 
     private static void set(
             ServerWorld world,
-            int x,
-            int y,
-            int z,
-            net.minecraft.block.Block block
+            int x, int y, int z,
+            Block block
     ) {
         world.setBlockState(
                 new BlockPos(x, y, z),
