@@ -25,17 +25,19 @@ public class NovogradMod implements ModInitializer {
 
         LOGGER.info("НОВОГРАД запускается!");
 
-        // Запуск системы полиции
+        // Подключаем полицию
         PoliceManager.initialize();
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 
-            ServerWorld world = server.getWorld(World.OVERWORLD);
+            ServerWorld world =
+                    server.getWorld(World.OVERWORLD);
 
             if (world == null) {
                 return;
             }
 
+            // Генерация города
             Path marker = server
                     .getSavePath(WorldSavePath.ROOT)
                     .resolve("novograd-generated.txt");
@@ -56,9 +58,13 @@ public class NovogradMod implements ModInitializer {
                 }
             }
 
+            // Создание работников
             NpcManager.spawnWorkers(world);
 
-            LOGGER.info("НОВОГРАД загружен!");
+            // Загрузка системы тюрьмы
+            JailManager.initialize(server);
+
+            LOGGER.info("Все системы Новограда загружены!");
         });
     }
 }
