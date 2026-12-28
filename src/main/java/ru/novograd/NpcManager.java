@@ -4,10 +4,12 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.WorldSavePath;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public class NpcManager {
 
@@ -17,7 +19,7 @@ public class NpcManager {
     public static void spawnWorkers(ServerWorld world) {
 
         Path marker = world.getServer()
-                .getSavePath(net.minecraft.util.WorldSavePath.ROOT)
+                .getSavePath(WorldSavePath.ROOT)
                 .resolve(MARKER);
 
         if (Files.exists(marker)) {
@@ -31,58 +33,83 @@ public class NpcManager {
                 "Создание работников Новограда..."
         );
 
+        List<VillagerEntity> createdWorkers =
+                new ArrayList<>();
+
+        boolean success = true;
+
         // КАЗИНО
 
-        spawnWorker(world, -17, 81, -76,
-                "Кассир казино");
+        success &= spawnWorker(world, createdWorkers,
+                -17, 81, -76, "Кассир казино");
 
-        spawnWorker(world, -10, 81, -76,
-                "Администратор казино");
+        success &= spawnWorker(world, createdWorkers,
+                -10, 81, -76, "Администратор казино");
 
-        spawnWorker(world, 5, 81, -76,
-                "Охранник казино");
+        success &= spawnWorker(world, createdWorkers,
+                5, 81, -76, "Охранник казино");
 
         // ЗАВОД
 
-        spawnWorker(world, -82, 81, 65,
-                "Рабочий завода");
+        success &= spawnWorker(world, createdWorkers,
+                -82, 81, 65, "Рабочий завода");
 
-        spawnWorker(world, -72, 81, 65,
-                "Мастер производства");
+        success &= spawnWorker(world, createdWorkers,
+                -72, 81, 65, "Мастер производства");
 
-        spawnWorker(world, -62, 81, 65,
-                "Начальник цеха");
+        success &= spawnWorker(world, createdWorkers,
+                -62, 81, 65, "Начальник цеха");
 
         // МАГАЗИНЫ
 
-        spawnWorker(world, -24, 81, 60,
-                "Продавец");
+        success &= spawnWorker(world, createdWorkers,
+                -24, 81, 60, "Продавец");
 
-        spawnWorker(world, -7, 81, 60,
-                "Продавец");
+        success &= spawnWorker(world, createdWorkers,
+                -7, 81, 60, "Продавец");
 
-        spawnWorker(world, 10, 81, 60,
-                "Продавец");
+        success &= spawnWorker(world, createdWorkers,
+                10, 81, 60, "Продавец");
 
-        spawnWorker(world, 27, 81, 60,
-                "Продавец");
+        success &= spawnWorker(world, createdWorkers,
+                27, 81, 60, "Продавец");
 
         // АДМИНИСТРАЦИЯ
 
-        spawnWorker(world, -5, 81, 62,
-                "Сотрудник администрации");
+        success &= spawnWorker(world, createdWorkers,
+                -5, 81, 62, "Сотрудник администрации");
+
+        if (!success) {
+
+            for (VillagerEntity villager : createdWorkers) {
+                villager.discard();
+            }
+
+            NovogradMod.LOGGER.error(
+                    "Не удалось создать всех работников. "
+                            + "Повторная попытка будет доступна."
+            );
+
+            return;
+        }
 
         try {
+
             Files.writeString(
                     marker,
                     "Novograd workers created"
             );
 
             NovogradMod.LOGGER.info(
-                    "Работники Новограда созданы!"
+                    "Все 11 работников Новограда успешно созданы!"
             );
 
         } catch (Exception e) {
+
+            for (VillagerEntity villager : createdWorkers) {
+                villager.discard();
+            }
+
             NovogradMod.LOGGER.error(
                     "Ошибка сохранения работников.",
                     e
@@ -90,8 +117,9 @@ public class NpcManager {
         }
     }
 
-    private static void spawnWorker(
+    private static boolean spawnWorker(
             ServerWorld world,
+            List<VillagerEntity> createdWorkers,
             double x,
             double y,
             double z,
@@ -102,7 +130,10 @@ public class NpcManager {
                 EntityType.VILLAGER.create(world);
 
         if (villager == null) {
-            return;
+            NovogradMod.LOGGER.error(
+                    "Не удалось создать NPC: " + name
+            );
+            return false;
         }
 
         villager.refreshPositionAndAngles(
@@ -115,11 +146,23 @@ public class NpcManager {
 
         villager.setCustomName(Text.literal(name));
         villager.setCustomNameVisible(true);
-
         villager.setAiDisabled(true);
         villager.setInvulnerable(true);
         villager.setPersistent();
 
-        world.spawnEntity(villager);
+        if (!world.spawnEntity(villager)) {
+
+            NovogradMod.LOGGER.error(
+                    "Не удалось добавить NPC в мир: " + name
+            );
+
+            villager.discard();
+
+            return false;
+        }
+
+        createdWorkers.add(villager);
+
+        return true;
     }
 }
