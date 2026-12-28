@@ -26,11 +26,14 @@ public class NovogradMod implements ModInitializer {
 
         LOGGER.info("НОВОГРАД запускается!");
 
-        // Регистрация сетевого пакета HUD
+        // Регистрация HUD
         EconomyManager.registerPayload();
 
-        // Подключение полиции
+        // Полиция
         PoliceManager.initialize();
+
+        // Профессии
+        JobManager.initialize();
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 
@@ -41,10 +44,10 @@ public class NovogradMod implements ModInitializer {
                 return;
             }
 
-            // Загрузка экономики
+            // Экономика
             EconomyManager.initialize(server);
 
-            // Генерация города один раз
+            // Генерация города
             Path marker = server
                     .getSavePath(WorldSavePath.ROOT)
                     .resolve("novograd-generated.txt");
@@ -68,13 +71,15 @@ public class NovogradMod implements ModInitializer {
                 }
             }
 
-            // Создание работников
+            // Жители
             NpcManager.spawnWorkers(world);
 
-            // Загрузка тюрьмы
+            // Тюрьма
             JailManager.initialize(server);
 
-            LOGGER.info("Все системы Новограда загружены!");
+            LOGGER.info(
+                    "Все системы Новограда загружены!"
+            );
         });
     }
 }
