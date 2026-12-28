@@ -8,7 +8,12 @@
   "license": "All-Rights-Reserved",
   "environment": "*",
   "entrypoints": {
-    "main": ["ru.novograd.NovogradMod"]
+    "main": [
+      "ru.novograd.NovogradMod"
+    ],
+    "client": [
+      "ru.novograd.NovogradClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
