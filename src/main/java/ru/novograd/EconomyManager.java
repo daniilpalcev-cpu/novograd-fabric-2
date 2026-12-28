@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
-import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -20,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class EconomyManager {
 
     private static final long START_BALANCE = 10000;
-
     private static final int TICKS_PER_DAY = 6000;
 
     private static final Map<UUID, Long> BALANCES =
@@ -30,7 +28,6 @@ public class EconomyManager {
             new ConcurrentHashMap<>();
 
     private static Path DATA_FILE;
-
     private static MinecraftServer server;
 
     private static int day = 1;
@@ -39,7 +36,6 @@ public class EconomyManager {
     private static boolean initialized = false;
 
     public static void registerPayload() {
-
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
                 .playS2C()
                 .register(
@@ -50,12 +46,18 @@ public class EconomyManager {
 
     public static void initialize(MinecraftServer minecraftServer) {
 
-        if (initialized) {
+        if (initialized && server == minecraftServer) {
             return;
         }
 
         initialized = true;
         server = minecraftServer;
+
+        BALANCES.clear();
+        DEBTS.clear();
+
+        day = 1;
+        dayTicks = 0;
 
         DATA_FILE = server.getSavePath(WorldSavePath.ROOT)
                 .resolve("novograd-economy.txt");
@@ -85,6 +87,10 @@ public class EconomyManager {
         ServerTickEvents.END_SERVER_TICK.register(
                 currentServer -> {
 
+                    if (currentServer != server) {
+                        return;
+                    }
+
                     dayTicks++;
 
                     if (dayTicks >= TICKS_PER_DAY) {
@@ -98,8 +104,6 @@ public class EconomyManager {
                     }
                 }
         );
-
-        save();
 
         for (ServerPlayerEntity player :
                 server.getPlayerManager().getPlayerList()) {
@@ -116,10 +120,11 @@ public class EconomyManager {
 
             sync(player);
         }
+
+        save();
     }
 
     public static long getBalance(UUID playerId) {
-
         return BALANCES.getOrDefault(
                 playerId,
                 START_BALANCE
@@ -131,7 +136,6 @@ public class EconomyManager {
     }
 
     public static long getDebt(UUID playerId) {
-
         return DEBTS.getOrDefault(
                 playerId,
                 0L
@@ -147,7 +151,6 @@ public class EconomyManager {
     }
 
     public static int getMinute() {
-
         return (int) (
                 (long) dayTicks * 1440 / TICKS_PER_DAY
         );
@@ -161,7 +164,6 @@ public class EconomyManager {
         if (amount <= 0) return;
 
         UUID id = player.getUuid();
-
         long balance = getBalance(id);
 
         if (Long.MAX_VALUE - balance < amount) {
@@ -187,7 +189,6 @@ public class EconomyManager {
         if (amount <= 0) return false;
 
         UUID id = player.getUuid();
-
         long balance = getBalance(id);
 
         if (balance < amount) {
@@ -235,7 +236,6 @@ public class EconomyManager {
         if (amount <= 0) return;
 
         UUID id = player.getUuid();
-
         long debt = getDebt(id);
 
         if (Long.MAX_VALUE - debt < amount) {
@@ -256,7 +256,6 @@ public class EconomyManager {
         if (amount <= 0) return false;
 
         UUID id = player.getUuid();
-
         long debt = getDebt(id);
 
         if (debt < amount) {
@@ -291,15 +290,13 @@ public class EconomyManager {
 
         if (server == null) return;
 
-        int minute = getMinute();
-
         ServerPlayNetworking.send(
                 player,
                 new NovogradHudPayload(
                         getBalance(player),
                         getDebt(player),
                         day,
-                        minute
+                        getMinute()
                 )
         );
     }
@@ -378,68 +375,74 @@ public class EconomyManager {
 
             for (String line : Files.readAllLines(DATA_FILE)) {
 
-                if (line.startsWith("DAY=")) {
+                try {
 
-                    day = Math.max(
-                            1,
-                            Integer.parseInt(
-                                    line.substring(4)
-                            )
-                    );
+                    if (line.startsWith("DAY=")) {
 
-                    continue;
-                }
+                        day = Math.max(
+                                1,
+                                Integer.parseInt(line.substring(4))
+                        );
 
-                if (line.startsWith("DAY_TICKS=")) {
+                        continue;
+                    }
 
-                    dayTicks = Math.max(
-                            0,
-                            Integer.parseInt(
-                                    line.substring(10)
-                            )
-                    );
+                    if (line.startsWith("DAY_TICKS=")) {
 
-                    dayTicks %= TICKS_PER_DAY;
+                        dayTicks = Math.max(
+                                0,
+                                Integer.parseInt(line.substring(10))
+                        );
 
-                    continue;
-                }
+                        dayTicks %= TICKS_PER_DAY;
 
-                if (line.startsWith("BALANCE:")) {
+                        continue;
+                    }
 
-                    String[] parts = line.substring(8).split("=");
+                    if (line.startsWith("BALANCE:")) {
 
-                    if (parts.length != 2) continue;
+                        String[] parts =
+                                line.substring(8).split("=");
 
-                    UUID uuid = UUID.fromString(parts[0]);
+                        if (parts.length != 2) continue;
 
-                    long balance = Long.parseLong(parts[1]);
+                        UUID uuid = UUID.fromString(parts[0]);
+                        long balance = Long.parseLong(parts[1]);
 
-                    BALANCES.put(
-                            uuid,
-                            Math.max(0, balance)
-                    );
+                        BALANCES.put(
+                                uuid,
+                                Math.max(0, balance)
+                        );
 
-                    continue;
-                }
+                        continue;
+                    }
 
-                if (line.startsWith("DEBT:")) {
+                    if (line.startsWith("DEBT:")) {
 
-                    String[] parts = line.substring(5).split("=");
+                        String[] parts =
+                                line.substring(5).split("=");
 
-                    if (parts.length != 2) continue;
+                        if (parts.length != 2) continue;
 
-                    UUID uuid = UUID.fromString(parts[0]);
+                        UUID uuid = UUID.fromString(parts[0]);
+                        long debt = Long.parseLong(parts[1]);
 
-                    long debt = Long.parseLong(parts[1]);
+                        DEBTS.put(
+                                uuid,
+                                Math.max(0, debt)
+                        );
+                    }
 
-                    DEBTS.put(
-                            uuid,
-                            Math.max(0, debt)
+                } catch (Exception e) {
+
+                    System.err.println(
+                            "Пропущена повреждённая запись экономики: "
+                                    + line
                     );
                 }
             }
 
-        } catch (Exception e) {
+        } catch (IOException e) {
 
             System.err.println(
                     "Ошибка загрузки экономики Новограда: "
