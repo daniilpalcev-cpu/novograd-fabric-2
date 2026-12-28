@@ -22,18 +22,14 @@ public record NovogradHudPayload(
             RegistryByteBuf,
             NovogradHudPayload
             > CODEC = PacketCodec.tuple(
-                    PacketCodecs.LONG,
+                    PacketCodecs.VAR_LONG,
                     NovogradHudPayload::balance,
-
-                    PacketCodecs.LONG,
+                    PacketCodecs.VAR_LONG,
                     NovogradHudPayload::debt,
-
                     PacketCodecs.VAR_INT,
                     NovogradHudPayload::day,
-
                     PacketCodecs.VAR_INT,
                     NovogradHudPayload::minute,
-
                     NovogradHudPayload::new
             );
 
