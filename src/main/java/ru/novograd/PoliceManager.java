@@ -20,43 +20,48 @@ public class PoliceManager {
     private static final Map<UUID, Integer> WANTED =
             new HashMap<>();
 
-    private static final int CAPTURE_DISTANCE = 2;
+    private static final double CAPTURE_DISTANCE = 2.0;
+
+    private static boolean initialized = false;
 
     public static void initialize() {
 
+        if (initialized) return;
+        initialized = true;
+
         ServerTickEvents.END_SERVER_TICK.register(server -> {
 
-            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            for (ServerPlayerEntity player :
+                    server.getPlayerManager().getPlayerList()) {
 
-                UUID policeId = POLICE.get(player.getUuid());
+                UUID playerId = player.getUuid();
+                UUID policeId = POLICE.get(playerId);
 
-                if (policeId == null) {
-                    continue;
-                }
+                if (policeId == null) continue;
 
                 ServerWorld world = player.getServerWorld();
 
-                if (!(world.getEntity(policeId) instanceof VindicatorEntity police)) {
-                    POLICE.remove(player.getUuid());
+                if (!(world.getEntity(policeId)
+                        instanceof VindicatorEntity police)) {
+
+                    POLICE.remove(playerId);
                     continue;
                 }
 
                 police.setTarget(player);
 
-                if (police.squaredDistanceTo(player) <= CAPTURE_DISTANCE * CAPTURE_DISTANCE) {
-
-                    player.sendMessage(
-                            Text.literal("§cПОЛИЦИЯ ПОЙМАЛА ТЕБЯ!"),
-                            false
-                    );
+                if (police.squaredDistanceTo(player)
+                        <= CAPTURE_DISTANCE * CAPTURE_DISTANCE) {
 
                     police.discard();
-                    POLICE.remove(player.getUuid());
 
-                    WANTED.remove(player.getUuid());
+                    POLICE.remove(playerId);
+                    WANTED.remove(playerId);
+
+                    JailManager.arrest(player);
 
                     NovogradMod.LOGGER.info(
-                            "Игрок {} задержан полицией.",
+                            "Игрок {} арестован.",
                             player.getName().getString()
                     );
                 }
@@ -88,20 +93,26 @@ public class PoliceManager {
 
     public static void removeWanted(ServerPlayerEntity player) {
 
-        WANTED.remove(player.getUuid());
+        UUID id = player.getUuid();
 
-        UUID policeId = POLICE.remove(player.getUuid());
+        WANTED.remove(id);
+
+        UUID policeId = POLICE.remove(id);
 
         if (policeId != null) {
-            player.getServerWorld()
+
+            var entity = player.getServerWorld()
                     .getEntity(policeId);
 
-            if (player.getServerWorld().getEntity(policeId) != null) {
-                player.getServerWorld()
-                        .getEntity(policeId)
-                        .discard();
+            if (entity != null) {
+                entity.discard();
             }
         }
+
+        player.sendMessage(
+                Text.literal("§aРозыск снят."),
+                false
+        );
     }
 
     private static void spawnPolice(ServerPlayerEntity player) {
@@ -113,9 +124,7 @@ public class PoliceManager {
         VindicatorEntity police =
                 EntityType.VINDICATOR.create(world);
 
-        if (police == null) {
-            return;
-        }
+        if (police == null) return;
 
         police.refreshPositionAndAngles(
                 pos,
@@ -130,12 +139,14 @@ public class PoliceManager {
         police.setCustomNameVisible(true);
         police.setPersistent();
         police.setInvulnerable(true);
-
         police.setTarget(player);
 
         world.spawnEntity(police);
 
-        POLICE.put(player.getUuid(), police.getUuid());
+        POLICE.put(
+                player.getUuid(),
+                police.getUuid()
+        );
 
         player.sendMessage(
                 Text.literal("§cЗа тобой выехала полиция!"),
@@ -143,8 +154,12 @@ public class PoliceManager {
         );
     }
 
-    public static int getWantedLevel(ServerPlayerEntity player) {
-
-        return WANTED.getOrDefault(player.getUuid(), 0);
+    public static int getWantedLevel(
+            ServerPlayerEntity player
+    ) {
+        return WANTED.getOrDefault(
+                player.getUuid(),
+                0
+        );
     }
 }
