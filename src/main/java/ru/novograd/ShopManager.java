@@ -44,28 +44,22 @@ public class ShopManager {
                 new Product("Яблоко", Items.APPLE, 35));
 
         PRODUCTS.put("meat",
-                new Product("Жареная говядина",
-                        Items.COOKED_BEEF, 120));
+                new Product("Говядина", Items.COOKED_BEEF, 120));
 
         PRODUCTS.put("water",
-                new Product("Бутылка воды",
-                        Items.POTION, 80));
+                new Product("Вода", Items.POTION, 80));
 
         PRODUCTS.put("milk",
-                new Product("Молоко",
-                        Items.MILK_BUCKET, 100));
+                new Product("Молоко", Items.MILK_BUCKET, 100));
 
         PRODUCTS.put("carrot",
-                new Product("Морковь",
-                        Items.CARROT, 25));
+                new Product("Морковь", Items.CARROT, 25));
 
         PRODUCTS.put("potato",
-                new Product("Картофель",
-                        Items.POTATO, 25));
+                new Product("Картофель", Items.POTATO, 25));
 
         PRODUCTS.put("torch",
-                new Product("Факел",
-                        Items.TORCH, 20));
+                new Product("Факел", Items.TORCH, 20));
 
         UseEntityCallback.EVENT.register(
                 (player, world, hand, entity, hit) -> {
@@ -89,10 +83,7 @@ public class ShopManager {
                 return ActionResult.PASS;
             }
 
-            ServerPlayerEntity sp =
-                    (ServerPlayerEntity) player;
-
-            showShop(sp);
+            showShop((ServerPlayerEntity) player);
 
             return ActionResult.SUCCESS;
         });
@@ -203,11 +194,32 @@ public class ShopManager {
             return;
         }
 
+        if (EconomyManager.getBalance(player)
+                < product.price()) {
+
+            player.sendMessage(
+                    Text.literal("§cНедостаточно денег!"),
+                    false
+            );
+
+            return;
+        }
+
         ItemStack stack = new ItemStack(product.item());
 
-        if (!player.getInventory().insertStack(
-                stack.copy()
-        )) {
+        if (!player.getInventory().getMainHandStack().isEmpty()
+                && player.getInventory().getEmptySlot() == -1) {
+
+            player.sendMessage(
+                    Text.literal("§cНет места в инвентаре!"),
+                    false
+            );
+
+            return;
+        }
+
+        if (player.getInventory().getEmptySlot() == -1
+                && !player.getInventory().contains(stack)) {
 
             player.sendMessage(
                     Text.literal("§cНет места в инвентаре!"),
@@ -219,22 +231,17 @@ public class ShopManager {
 
         if (!EconomyManager.removeMoney(
                 player,
-                product.price()
-        )) {
-
-            player.getInventory().remove(
-                    stack.getItem(),
-                    stack.getCount()
-            );
-
+                product.price())) {
             return;
         }
 
+        player.getInventory().insertStack(stack);
+
         player.sendMessage(
                 Text.literal(
-                        "§aПокупка совершена: §f"
+                        "§aПокупка: §f"
                                 + product.name()
-                                + " §7за §e"
+                                + " §7— §e"
                                 + product.price()
                                 + " ₽"
                 ),
