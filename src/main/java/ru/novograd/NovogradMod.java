@@ -25,6 +25,9 @@ public class NovogradMod implements ModInitializer {
 
         LOGGER.info("НОВОГРАД запускается!");
 
+        // Запуск системы полиции
+        PoliceManager.initialize();
+
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 
             ServerWorld world = server.getWorld(World.OVERWORLD);
@@ -39,7 +42,7 @@ public class NovogradMod implements ModInitializer {
 
             if (!Files.exists(marker)) {
 
-                LOGGER.info("Начинается строительство НОВОГРАДА!");
+                LOGGER.info("Строительство Новограда!");
 
                 CityGenerator.generate(world);
 
@@ -48,24 +51,14 @@ public class NovogradMod implements ModInitializer {
                             marker,
                             "Novograd generated successfully"
                     );
-
-                    LOGGER.info("НОВОГРАД построен!");
-
                 } catch (IOException e) {
                     LOGGER.error("Ошибка сохранения города.", e);
                 }
-
-            } else {
-
-                LOGGER.info("Город Новоград уже существует.");
             }
 
-            // Создание работников предприятий
             NpcManager.spawnWorkers(world);
 
-            LOGGER.info("Системы Новограда загружены!");
+            LOGGER.info("НОВОГРАД загружен!");
         });
-
-        LOGGER.info("НОВОГРАД успешно загружен!");
     }
 }
